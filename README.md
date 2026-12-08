@@ -13,6 +13,25 @@
 
 ---
 
+## Bài nộp Day 22 · Nhánh Robot
+
+**Hoàng Văn Bảo · 2A202603549 · K5 L3**
+
+- [Báo cáo sáu câu và Bonus A](report/individual/2A202603549_HoangVanBao.md)
+- [Kết quả tổng hợp](src/robot/results.json), [cấu hình LiDAR đề xuất](src/robot/results/ground_choice.json) và [các tệp thực nghiệm](src/robot/results/)
+- [Mã Camera, Depth, LiDAR và Stereo](src/robot/perc3d/)
+
+Từ thư mục gốc, cài thư viện trong môi trường Python của lab rồi chạy lại bài kiểm tra và đối chiếu số đo.
+
+```bash
+python -m pip install -r src/robot/requirements.txt
+python src/robot/verify.py --rerun
+```
+
+Kết quả bắt buộc được tạo trên CPU với Python 3.12.16, NumPy 2.5.5, MuJoCo 4.1.0 và OpenCV 5.1.0. Hướng dẫn tái lập phần bonus nằm trong [README nhánh Robot](src/robot/README.md#bước-6--bonus-10-tùy-chọn).
+
+---
+
 **Day 22 (08/12/2026) · Bài nộp cá nhân.** Bạn chọn **một** trong hai nhánh và làm hết nhánh đó. Hai nhánh cùng mục tiêu: tự viết các bước chính của nhận thức 3D, quét tham số, chọn thiết lập trên tập tuning và báo số trên tập giữ lại. Cả hai chạy offline trên CPU laptop, **không cần tải dữ liệu**.
 
 | Nhánh Robot · camera đầu robot trong MuJoCo | Nhánh AV · LiDAR xe trong AI20K-AV-SIM |
