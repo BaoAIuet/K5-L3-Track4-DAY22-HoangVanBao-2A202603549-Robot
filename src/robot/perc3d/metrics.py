@@ -24,8 +24,32 @@ def depth_metrics(pred, gt, median_scaling=True, min_depth=MIN_DEPTH, max_depth=
     scale (1.0 when median_scaling is False) and pixels (number of valid pixels).
     Raises ValueError for shape mismatch, no valid pixel, or non-finite pred on a valid pixel.
     """
-    # TODO 3: write your code here (see README).
-    raise NotImplementedError("TODO 3")
+    pred, gt = np.asarray(pred, float), np.asarray(gt, float)
+    if pred.shape != gt.shape:
+        raise ValueError("pred and gt must have the same shape")
+
+    valid = valid_mask(gt, min_depth, max_depth)
+    pred, gt = pred[valid], gt[valid]
+    if not gt.size:
+        raise ValueError("no valid ground-truth depth")
+    if not np.isfinite(pred).all():
+        raise ValueError("non-finite prediction on a valid ground-truth pixel")
+
+    pred = np.maximum(pred, min_depth)
+    scale = float(np.median(gt) / np.median(pred)) if median_scaling else 1.0
+    pred = np.clip(pred * scale, min_depth, max_depth)
+    error = pred - gt
+    ratio = np.maximum(pred / gt, gt / pred)
+    return {
+        "abs_rel": float(np.mean(np.abs(error) / gt)),
+        "sq_rel": float(np.mean(error**2 / gt)),
+        "rmse": float(np.sqrt(np.mean(error**2))),
+        "delta1": float(np.mean(ratio < 1.25)),
+        "delta2": float(np.mean(ratio < 1.25**2)),
+        "delta3": float(np.mean(ratio < 1.25**3)),
+        "scale": scale,
+        "pixels": int(gt.size),
+    }
 
 
 def fit_scale_shift(pred, gt, space="depth", min_depth=MIN_DEPTH, max_depth=MAX_DEPTH):
@@ -39,8 +63,36 @@ def fit_scale_shift(pred, gt, space="depth", min_depth=MIN_DEPTH, max_depth=MAX_
     Returns (aligned, s, t). If pred is constant on valid pixels, s = 1 and t = mean(target - pred).
     Raises ValueError for an unknown space or no valid pixel.
     """
-    # TODO 4: write your code here (see README).
-    raise NotImplementedError("TODO 4")
+    if space not in ("depth", "disparity"):
+        raise ValueError("space must be 'depth' or 'disparity'")
+    pred, gt = np.asarray(pred, float), np.asarray(gt, float)
+    if pred.shape != gt.shape:
+        raise ValueError("pred and gt must have the same shape")
+
+    valid = valid_mask(gt, min_depth, max_depth)
+    source, target = pred[valid], gt[valid]
+    if not target.size:
+        raise ValueError("no valid ground-truth depth")
+    if not np.isfinite(source).all():
+        raise ValueError("non-finite prediction on a valid ground-truth pixel")
+    if space == "disparity":
+        target = 1.0 / target
+
+    if np.all(source == source[0]):
+        scale, shift = 1.0, np.mean(target - source)
+    else:
+        # Centering the samples separates the fit for the slope from the intercept.
+        source_mean, target_mean = source.mean(), target.mean()
+        centered_source = source - source_mean
+        scale = np.dot(centered_source, target - target_mean) / np.dot(centered_source, centered_source)
+        shift = target_mean - scale * source_mean
+
+    aligned = scale * pred + shift
+    if space == "disparity":
+        aligned = 1.0 / np.clip(aligned, 1.0 / max_depth, 1.0 / min_depth)
+    else:
+        aligned = np.clip(aligned, min_depth, max_depth)
+    return aligned, float(scale), float(shift)
 
 
 def evaluate_all(pred, gt, kind):
@@ -73,5 +125,21 @@ def xyz_error(pred, gt, K, min_depth=MIN_DEPTH, max_depth=MAX_DEPTH):
     finite. Returns {"xyz_median_m", "xyz_p95_m", "pixels"}; raises ValueError for a shape
     mismatch or when no pixel can be scored.
     """
-    # TODO 8: write your code here (see README).
-    raise NotImplementedError("TODO 8")
+    pred, gt = np.asarray(pred, float), np.asarray(gt, float)
+    if pred.shape != gt.shape or gt.ndim != 2:
+        raise ValueError("pred and gt must be 2D maps with the same shape")
+
+    valid = valid_mask(gt, min_depth, max_depth) & np.isfinite(pred)
+    rows, cols = np.nonzero(valid)
+    if not rows.size:
+        raise ValueError("no valid pixel with a finite prediction")
+
+    K = np.asarray(K, float)
+    ray_x = (cols - K[0, 2]) / K[0, 0]
+    ray_y = (rows - K[1, 2]) / K[1, 1]
+    error = np.abs(pred[valid] - gt[valid]) * np.sqrt(ray_x**2 + ray_y**2 + 1.0)
+    return {
+        "xyz_median_m": float(np.median(error)),
+        "xyz_p95_m": float(np.percentile(error, 95)),
+        "pixels": int(rows.size),
+    }
